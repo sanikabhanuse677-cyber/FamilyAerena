@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Family Arena: 4 Player Chaos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;700&display=swap');
+
+        :root {
+            --p1-color: #ef4444;
+            --p2-color: #3b82f6;
+            --p3-color: #10b981;
+            --p4-color: #f59e0b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #020617;
+            color: white;
+            overflow: hidden;
+            margin: 0;
+            user-select: none;
+        }
+
+        h1, h2, h3, .bungee {
+            font-family: 'Bungee', cursive;
+        }
+
+        .screen {
+            display: none;
+            height: 100vh;
+            width: 100vw;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .active-screen {
+            display: flex;
+        }
+
+        .bg-p1 { background-color: var(--p1-color); }
+        .bg-p2 { background-color: var(--p2-color); }
+        .bg-p3 { background-color: var(--p3-color); }
+        .bg-p4 { background-color: var(--p4-color); }
+
+        .loader-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #ef4444, #3b82f6); transition: width 0.1s linear; }
+
+        .split-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 16px;
+            width: 90vw;
+            height: 70vh;
+        }
+
+        .game-area {
+            position: relative;
+            border: 4px solid rgba(255,255,255,0.05);
+            border-radius: 24px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .tap-btn {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: black;
+            font-family: 'Bungee';
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.4);
+        }
+
+        .active-target-flash {
+            animation: pulse 0.5s infinite;
+            box-shadow: 0 0 60px white;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .result-item {
+            background: #0f172a;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 14px;
+        }
+
+        .rank-circle {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Bungee';
+            font-size: 1.4rem;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .player-ball {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            box-shadow: inset -6px -6px 12px rgba(0,0,0,0.6), 0 0 15px rgba(255,255,255,0.2);
+            flex-shrink: 0;
+        }
+
+        .score-display {
+            font-family: 'Bungee';
+            font-size: 2.8rem;
+            color: #22d3ee;
+            letter-spacing: 2px;
+        }
+
+        .control-key {
+            background: rgba(255,255,255,0.15);
+            padding: 4px 10px;
+            border-radius: 6px;
+            border-bottom: 3px solid rgba(0,0,0,0.3);
+            font-weight: bold;
+        }
+
+        .target {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            position: absolute;
+            background: white;
+            box-shadow: 0 0 30px white;
+        }
+
+        .score-pop {
+            animation: scorePop 0.3s ease-out;
+        }
+
+        @keyframes scorePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); color: white; }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader" class="screen active-screen bg-slate-950">
+        <h1 class="text-6xl mb-8 bungee animate__animated animate__pulse animate__infinite">FAMILY ARENA</h1>
+        <div class="w-80 h-3 bg-gray-900 rounded-full overflow-hidden border border-white/10">
+            <div id="loader-progress" class="loader-bar"></div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="screen-start" class="screen">
+        <h1 class="text-8xl text-center mb-2 bungee animate__animated animate__backInDown">FAMILY ARENA</h1>
+        <p class="text-2xl text-cyan-400 mb-10 bungee tracking-widest">4-PLAYER SHOWDOWN</p>
+        
+        <div class="grid grid-cols-2 gap-6 mb-12 w-full max-w-4xl">
+            <div class="bg-red-500/10 p-5 rounded-2xl border border-red-500/30">
+                <p class="bungee text-red-500 text-sm mb-3">PLAYER 1</p>
+                <div class="flex gap-2"><span class="control-key">W</span><span class="control-key">A</span><span class="control-key">S</span><span class="control-key">D</span></div>
+            </div>
+            <div class="bg-blue-500/10 p-5 rounded-2xl border border-blue-500/30">
+                <p class="bungee text-blue-500 text-sm mb-3">PLAYER 2</p>
+                <div class="flex gap-2"><span class="control-key">↑</span><span class="control-key">←</span><span class="control-key">↓</span><span class="control-key">→</span></div>
+            </div>
+            <div class="bg-emerald-500/10 p-5 rounded-2xl border border-emerald-500/30">
+                <p class="bungee text-emerald-500 text-sm mb-3">PLAYER 3</p>
+                <div class="flex gap-2"><span class="control-key">I</span><span class="control-key">J</span><span class="control-key">K</span><span class="control-key">L</span></div>
+            </div>
+            <div class="bg-amber-500/10 p-5 rounded-2xl border border-amber-500/30">
+                <p class="bungee text-amber-500 text-sm mb-3">PLAYER 4</p>
+                <div class="flex gap-2"><span class="control-key">Num 8</span><span class="control-key">Num 4</span><span class="control-key">Num 5</span><span class="control-key">Num 6</span></div>
+            </div>
+        </div>
+
+        <button onclick="startTournament()" class="bg-white text-black px-16 py-6 rounded-full text-3xl font-bold hover:bg-cyan-400 transition-all transform hover:scale-110 bungee shadow-2xl">
+            START ARENA
+        </button>
+    </div>
+
+    <!-- Intro Screen -->
+    <div id="screen-game-intro" class="screen bg-slate-950">
+        <p class="text-cyan-400 text-2xl mb-2 bungee" id="round-number">ROUND 1</p>
+        <h2 class="text-8xl mb-4 text-center bungee" id="game-title">REACTION TAP</h2>
+        <div class="bg-white text-black px-8 py-3 rounded-xl mb-10 bungee text-2xl" id="game-how-to">TAP WHEN WHITE!</div>
+        <div class="mt-12 text-9xl bungee text-white animate__animated animate__zoomIn" id="intro-countdown">3</div>
+    </div>
+
+    <!-- Gameplay Screen -->
+    <div id="screen-game-play" class="screen">
+        <div class="mb-4 text-center">
+            <p id="game-goal-label" class="bungee text-2xl text-cyan-400">TARGET: 400 PTS</p>
+        </div>
+        <div class="split-grid" id="game-container"></div>
+        <div class="mt-8 grid grid-cols-4 gap-6 w-full max-w-5xl px-4">
+            <div id="score-p1-box" class="text-red-500 font-bold text-center border-b-4 border-red-500/20 pb-2 bungee text-2xl">P1: <span id="score-p1-label">0</span></div>
+            <div id="score-p2-box" class="text-blue-500 font-bold text-center border-b-4 border-blue-500/20 pb-2 bungee text-2xl">P2: <span id="score-p2-label">0</span></div>
+            <div id="score-p3-box" class="text-emerald-500 font-bold text-center border-b-4 border-emerald-500/20 pb-2 bungee text-2xl">P3: <span id="score-p3-label">0</span></div>
+            <div id="score-p4-box" class="text-amber-500 font-bold text-center border-b-4 border-amber-500/20 pb-2 bungee text-2xl">P4: <span id="score-p4-label">0</span></div>
+        </div>
+    </div>
+
+    <!-- Standings Screen -->
+    <div id="screen-results" class="screen bg-slate-950">
+        <h2 class="text-7xl mb-12 bungee text-cyan-400 animate__animated animate__fadeInDown">STANDINGS</h2>
+        <div id="results-list" class="w-full flex flex-col items-center px-10"></div>
+        <button id="btn-next-round" onclick="nextRound()" class="mt-12 bg-white text-black px-12 py-5 rounded-full bungee text-2xl hover:bg-cyan-400 transform transition-transform hover:scale-105 shadow-2xl">NEXT CHALLENGE</button>
+    </div>
+
+    <!-- Final Champion Screen -->
+    <div id="screen-championship" class="screen">
+        <div id="champion-bg" class="absolute inset-0 transition-all duration-1000"></div>
+        <div class="z-10 flex flex-col items-center">
+            <p class="bungee text-2xl mb-2 text-white">ARENA CHAMPION</p>
+            <h2 id="winner-name" class="text-9xl bungee text-center mb-4">PLAYER X</h2>
+            <p id="winner-score" class="text-3xl bungee text-white/70">0 TOTAL POINTS</p>
+            <button onclick="location.reload()" class="mt-16 bg-white text-black px-16 py-6 rounded-full bungee text-3xl shadow-2xl transform hover:scale-110">REMATCH</button>
+        </div>
+    </div>
+
+    <audio id="audio-bg" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // Points awarded in reaction game based on sequence of tap
+        const reactionRewards = [100, 75, 50, 25]; 
+        
+        let players = [
+            { id: 1, name: "PLAYER 1", color: "p1", hex: "#ef4444", points: 0, currentScore: 0, keys: ['w','a','s','d'] },
+            { id: 2, name: "PLAYER 2", color: "p2", hex: "#3b82f6", points: 0, currentScore: 0, keys: ['arrowup','arrowleft','arrowdown','arrowright'] },
+            { id: 3, name: "PLAYER 3", color: "p3", hex: "#10b981", points: 0, currentScore: 0, keys: ['i','j','k','l'] },
+            { id: 4, name: "PLAYER 4", color: "p4", hex: "#f59e0b", points: 0, currentScore: 0, keys: ['8','4','5','6'] }
+        ];
+
+        let currentRound = 0;
+        let gameActive = false;
+        let activeGameType = '';
+        let reactionOrder = [];
+        let isFlashing = false;
+        let reactionTimeout = null;
+        let winGoal = 400; 
+
+        const gamesList = [
+            { id: 'reaction', title: 'REACTION TAP', type: 'reaction', goal: 400 },
+            { id: 'speed', title: 'SPEED MASH', type: 'speed', goal: 400 },
+            { id: 'target', title: 'DOT HUNTER', type: 'target', goal: 400 },
+            { id: 'memory', title: 'MEMORY FLASH', type: 'memory', goal: 8 } 
+        ];
+
+        const bgMusic = document.getElementById('audio-bg');
+        let audioCtx;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(freq, duration = 0.1) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+            document.getElementById(id).classList.add('active-screen');
+        }
+
+        window.onload = () => {
+            let p = 0;
+            const bar = document.getElementById('loader-progress');
+            const itv = setInterval(() => {
+                p += 5;
+                if(p >= 100) { clearInterval(itv); showScreen('screen-start'); }
+                bar.style.width = p + '%';
+            }, 60);
+        };
+
+        function startTournament() {
+            ensureAudio();
+            const bg = document.getElementById("audio-bg");
+
+            bg.src = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
+            bg.volume = 0.3;
+            bg.muted = false;
+            bg.onplay = () => console.log("BGM Playing ✅");
+            bg.onerror = () => console.log("Audio Error ❌");
+
+            // FORCE play after user interaction
+            bg.play().then(() => {
+                console.log("BGM started");
+            }).catch(err => {
+                console.log("BGM blocked:", err);
+            });
+
+            currentRound = 0;
+            players.forEach(p => { p.points = 0; p.currentScore = 0; });
+            nextRound();
+        }
+
+        function nextRound() {
+            if (currentRound >= gamesList.length) { showChampionship(); return; }
+            const game = gamesList[currentRound];
+            activeGameType = game.type;
+            winGoal = game.goal;
+            
+            document.getElementById('round-number').innerText = `ROUND ${currentRound + 1}`;
+            document.getElementById('game-title').innerText = game.title;
+            document.getElementById('game-goal-label').innerText = `TARGET: ${winGoal} ${game.type === 'memory' ? 'STEPS' : 'PTS'}`;
+            
+            showScreen('screen-game-intro');
+            let c = 3;
+            const counter = document.getElementById('intro-countdown');
+            counter.innerText = c;
+            const itv = setInterval(() => {
+                c--;
+                if(c <= 0) { clearInterval(itv); startGame(); }
+                else { counter.innerText = c; playSound(350); }
+            }, 800);
+        }
+
+        function startGame() {
+            players.forEach(p => p.currentScore = 0);
+            updateLabels();
+            setupGameUI();
+            showScreen('screen-game-play');
+            gameActive = true;
+            
+            if(activeGameType === 'reaction') startReactionGame();
+            if(activeGameType === 'speed') startSpeedGame();
+            if(activeGameType === 'target') startTargetGame();
+            if(activeGameType === 'memory') startMemoryGame();
+        }
+
+        function setupGameUI() {
+            const container = document.getElementById('game-container');
+            container.innerHTML = '';
+            players.forEach(p => {
+                const div = document.createElement('div');
+                div.id = `player-area-${p.id}`;
+                div.className = `game-area bg-${p.color} bg-opacity-10 border-${p.color}/20`;
+                div.innerHTML = `<div class="absolute top-4 left-4 bungee text-xl bg-black/40 px-4 py-1 rounded-lg z-10 border border-white/5">P${p.id}</div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function updateLabels(pId) {
+            players.forEach(p => {
+                const label = document.getElementById(`score-p${p.id}-label`);
+                const box = document.getElementById(`score-p${p.id}-box`);
+                if(label) label.innerText = Math.floor(p.currentScore);
+                if(pId && p.id === pId && box) {
+                    box.classList.remove('score-pop');
+                    void box.offsetWidth;
+                    box.classList.add('score-pop');
+                }
+            });
+        }
+
+        function startReactionGame() {
+            players.forEach(p => {
+                const area = document.getElementById(`player-area-${p.id}`);
+                const btn = document.createElement('div');
+                btn.id = `react-btn-${p.id}`;
+                btn.className = 'tap-btn bg-black border-4 border-white/20';
+                area.appendChild(btn);
+            });
+            triggerReactionCycle();
+        }
+
+        function triggerReactionCycle() {
+            if (!gameActive || activeGameType !== 'reaction') return;
+            isFlashing = false;
+            reactionOrder = [];
+            document.querySelectorAll('.tap-btn').forEach(b => {
+                b.classList.remove('bg-white', 'active-target-flash');
+                b.classList.add('bg-black');
+                b.innerText = '';
+            });
+
+            reactionTimeout = setTimeout(() => {
+                if (!gameActive) return;
+                isFlashing = true;
+                document.querySelectorAll('.tap-btn').forEach(b => {
+                    b.classList.replace('bg-black', 'bg-white');
+                    b.classList.add('active-target-flash');
+                });
+                playSound(900);
+            }, 1200 + Math.random() * 3000);
+        }
+
+        function startSpeedGame() {
+            players.forEach(p => {
+                const area = document.getElementById(`player-area-${p.id}`);
+                const track = document.createElement('div');
+                track.className = 'w-12 h-3/4 bg-white/5 rounded-full overflow-hidden relative border-2 border-white/10';
+                track.innerHTML = `<div id="speed-bar-${p.id}" class="absolute bottom-0 w-full bg-${p.color}" style="height:0%; transition: height 0.05s"></div>`;
+                area.appendChild(track);
+            });
+        }
+
+        function startTargetGame() {
+            players.forEach(p => {
+                const area = document.getElementById(`player-area-${p.id}`);
+                const dot = document.createElement('div');
+                dot.id = `dot-${p.id}`;
+                dot.className = `absolute w-12 h-12 rounded-full border-4 border-white/50 bg-${p.color} shadow-xl`;
+                dot.style.left = '50%'; dot.style.top = '50%';
+                area.appendChild(dot);
+                spawnTarget(p.id);
+            });
+        }
+
+        function spawnTarget(pid) {
+            const area = document.getElementById(`player-area-${pid}`);
+            if(!area || !gameActive) return;
+            const old = document.getElementById(`target-${pid}`);
+            if(old) old.remove();
+            const t = document.createElement('div');
+            t.id = `target-${pid}`;
+            t.className = 'target active-target-flash';
+            t.style.left = (15 + Math.random() * 70) + '%';
+            t.style.top = (15 + Math.random() * 70) + '%';
+            area.appendChild(t);
+        }
+
+        function startMemoryGame() {
+            let count = 0;
+            const flashLoop = () => {
+                if(!gameActive) return;
+                if(count >= winGoal) { isFlashing = true; return; }
+                players.forEach(p => {
+                    const a = document.getElementById(`player-area-${p.id}`);
+                    a.style.backgroundColor = 'white';
+                    setTimeout(() => a.style.backgroundColor = '', 200);
+                });
+                playSound(400 + (count * 50));
+                count++;
+                setTimeout(flashLoop, 900);
+            };
+            flashLoop();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (!gameActive) return;
+            const key = e.key.toLowerCase();
+            
+            players.forEach(p => {
+                if (!p.keys.includes(key)) return;
+
+                if (activeGameType === 'reaction' && isFlashing) {
+                    if (reactionOrder.includes(p.id)) return;
+                    reactionOrder.push(p.id);
+                    const btn = document.getElementById(`react-btn-${p.id}`);
+                    const pts = reactionRewards[reactionOrder.length - 1];
+                    
+                    btn.classList.replace('bg-white', 'bg-black');
+                    btn.classList.remove('active-target-flash');
+                    btn.style.color = p.hex;
+                    btn.innerText = `+${pts}`; 
+                    
+                    p.currentScore += pts;
+                    updateLabels(p.id);
+                    playSound(1000 - reactionOrder.length * 150);
+
+                    if (reactionOrder.length === 4) {
+                        isFlashing = false;
+                        if (players.some(pl => pl.currentScore >= winGoal)) setTimeout(endRound, 1000);
+                        else setTimeout(triggerReactionCycle, 1500);
+                    }
+                }
+
+                if (activeGameType === 'speed') {
+                    if (key === p.keys[0] || key === p.keys[2]) {
+                        p.currentScore += 8; 
+                        const bar = document.getElementById(`speed-bar-${p.id}`);
+                        if(bar) bar.style.height = (p.currentScore / winGoal * 100) + '%';
+                        updateLabels(p.id);
+                        if(p.currentScore >= winGoal) { gameActive = false; setTimeout(endRound, 600); }
+                    }
+                }
+
+                if (activeGameType === 'target') {
+                    const dot = document.getElementById(`dot-${p.id}`);
+                    if(!dot) return;
+                    let l = parseFloat(dot.style.left), t = parseFloat(dot.style.top);
+                    const step = 10;
+                    if(key === p.keys[0]) t -= step;
+                    if(key === p.keys[2]) t += step;
+                    if(key === p.keys[1]) l -= step;
+                    if(key === p.keys[3]) l += step;
+                    dot.style.left = Math.max(0, Math.min(92, l)) + '%';
+                    dot.style.top = Math.max(0, Math.min(92, t)) + '%';
+
+                    const target = document.getElementById(`target-${p.id}`);
+                    if(target) {
+                        const dr = dot.getBoundingClientRect(), tr = target.getBoundingClientRect();
+                        if(!(dr.right < tr.left || dr.left > tr.right || dr.bottom < tr.top || dr.top > tr.bottom)) {
+                            p.currentScore += 50; 
+                            updateLabels(p.id); 
+                            playSound(1200); 
+                            spawnTarget(p.id);
+                            if(p.currentScore >= winGoal) { gameActive = false; setTimeout(endRound, 600); }
+                        }
+                    }
+                }
+
+                if (activeGameType === 'memory' && isFlashing) {
+                    if(key === p.keys[0]) {
+                        p.currentScore++; 
+                        updateLabels(p.id); 
+                        playSound(600 + p.currentScore * 50);
+                        if(p.currentScore >= winGoal) {
+                            document.getElementById(`player-area-${p.id}`).style.borderColor = '#10b981';
+                            if(players.every(pl => pl.currentScore >= winGoal)) { gameActive = false; setTimeout(endRound, 1000); }
+                        }
+                    }
+                }
+            });
+        });
+
+        function endRound() {
+            gameActive = false;
+            if (reactionTimeout) clearTimeout(reactionTimeout);
+            
+            // Added point logic: add exact round score (e.g., 400) to total pool
+            // instead of fixed rank rewards
+            players.forEach(p => {
+                p.points += Math.floor(p.currentScore);
+            });
+            
+            currentRound++;
+            setTimeout(showResults, 1000);
+        }
+
+        function showResults() {
+            const list = document.getElementById('results-list');
+            list.innerHTML = '';
+            
+            // SORT BY TOTAL ACCUMULATED POINTS (Descending)
+            const ranked = [...players].sort((a, b) => b.points - a.points);
+            
+            ranked.forEach((p, i) => {
+                const row = document.createElement('div');
+                row.className = 'result-item animate__animated animate__fadeInRight';
+                row.style.animationDelay = (i * 0.1) + 's';
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-8">
+                        <div class="rank-circle" style="background-color: ${p.hex}">#${i + 1}</div>
+                        <div class="player-ball" style="background-color: ${p.hex}"></div>
+                        <span class="text-3xl bungee tracking-wide">${p.name}</span>
+                    </div>
+                    <div class="score-display">${p.points}</div>
+                `;
+                list.appendChild(row);
+            });
+
+            const nextBtn = document.getElementById('btn-next-round');
+            nextBtn.innerText = currentRound >= gamesList.length ? 'FINAL CHAMPION' : 'NEXT ROUND';
+            showScreen('screen-results');
+        }
+
+        function showChampionship() {
+            const ranked = [...players].sort((a, b) => b.points - a.points);
+            const winner = ranked[0];
+            const nameEl = document.getElementById('winner-name');
+            nameEl.innerText = winner.name;
+            nameEl.style.color = winner.hex;
+            document.getElementById('winner-score').innerText = `${winner.points} TOTAL ARENA POINTS`;
+            document.getElementById('champion-bg').style.background = `radial-gradient(circle, ${winner.hex}55 0%, transparent 80%)`;
+            showScreen('screen-championship');
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+        });
+    </script>
+</body>
+</html>
